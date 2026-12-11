@@ -1045,6 +1045,21 @@
   }
   .bgm-ctrl-main { display: inline-flex; align-items: center; gap: 6px; }
   .bgm-ctrl-side { display: inline-flex; align-items: center; gap: 4px; }
+  .bgm-vol-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .bgm-vol-range { flex: 1 1 auto; }
+  .bgm-vol-val {
+    flex: 0 0 32px;
+    text-align: right;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: #6E6A63;
+  }
+  html.dark .bgm-vol-val { color: #928E86; }
   .bgm-icbtn {
     display: inline-flex;
     align-items: center;
@@ -5562,15 +5577,20 @@ function tsOpenInApp(scheme, webUrl) {
 
       <div class="bgm-ctrl-side">
         <button type="button" id="bgmLoop" class="bgm-icbtn" aria-label="切换循环模式" title="列表循环">顺序</button>
-        <button type="button" id="bgmMute" class="bgm-icbtn" aria-label="静音 / 取消静音" title="静音">
-          <svg id="bgmIcoVol" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-          </svg>
-          <svg id="bgmIcoMuted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
-            <path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" />
-          </svg>
-        </button>
       </div>
+    </div>
+
+    <div class="bgm-vol-row">
+      <button type="button" id="bgmMute" class="bgm-icbtn" aria-label="静音 / 取消静音" title="静音">
+        <svg id="bgmIcoVol" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+        </svg>
+        <svg id="bgmIcoMuted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
+          <path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" />
+        </svg>
+      </button>
+      <input id="bgmVol" class="bgm-range bgm-vol-range" type="range" min="0" max="100" value="70" aria-label="音量调节" />
+      <span id="bgmVolVal" class="bgm-vol-val">70%</span>
     </div>
 
     <div id="bgmList" class="bgm-list" hidden></div>
@@ -5636,6 +5656,8 @@ var TS_BGM_TRACKS = [
   var nextBtn      = document.getElementById('bgmNext');
   var loopBtn      = document.getElementById('bgmLoop');
   var muteBtn      = document.getElementById('bgmMute');
+  var volEl        = document.getElementById('bgmVol');
+  var volValEl     = document.getElementById('bgmVolVal');
   var localBtn     = document.getElementById('bgmLocalBtn');
   var rangeEl      = document.getElementById('bgmRange');
   var curEl        = document.getElementById('bgmCur');
@@ -5663,6 +5685,21 @@ var TS_BGM_TRACKS = [
   var loopOne   = false;
   var seeking   = false;
   var blobUrls  = [];
+  var VOL_KEY   = 'ts_bgm_vol';
+  var lastVol   = 0.7;
+
+  try {
+    var savedVol = parseFloat(localStorage.getItem(VOL_KEY));
+    if (isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+      lastVol = savedVol > 0 ? savedVol : 0.7;
+      audio.volume = savedVol;
+      audio.muted = savedVol === 0;
+    } else {
+      audio.volume = lastVol;
+    }
+  } catch (e) {
+    audio.volume = lastVol;
+  }
 
   function fmtTime(sec) {
     if (!isFinite(sec) || sec < 0) return '00:00';
@@ -5694,10 +5731,13 @@ var TS_BGM_TRACKS = [
   }
 
   function syncMuteState() {
-    var muted = audio.muted;
+    var eff   = audio.muted ? 0 : Math.round((isFinite(audio.volume) ? audio.volume : lastVol) * 100);
+    var muted = audio.muted || eff === 0;
     if (icoVol)   icoVol.style.display   = muted ? 'none' : '';
     if (icoMuted) icoMuted.style.display = muted ? '' : 'none';
     if (muteBtn)  muteBtn.classList.toggle('is-active', muted);
+    if (volEl)    volEl.value = String(eff);
+    if (volValEl) volValEl.textContent = eff + '%';
   }
 
   function renderList() {
@@ -5829,7 +5869,25 @@ var TS_BGM_TRACKS = [
 
   if (muteBtn) {
     muteBtn.addEventListener('click', function () {
-      audio.muted = !audio.muted;
+      if (audio.muted || audio.volume === 0) {
+        audio.muted = false;
+        audio.volume = lastVol > 0 ? lastVol : 0.7;
+      } else {
+        if (audio.volume > 0) lastVol = audio.volume;
+        audio.muted = true;
+      }
+      try { localStorage.setItem(VOL_KEY, String(audio.muted ? 0 : audio.volume)); } catch (e) {}
+      syncMuteState();
+    });
+  }
+
+  if (volEl) {
+    volEl.addEventListener('input', function () {
+      var v = Math.min(100, Math.max(0, Number(volEl.value) || 0)) / 100;
+      audio.volume = v;
+      audio.muted = v === 0;
+      if (v > 0) lastVol = v;
+      try { localStorage.setItem(VOL_KEY, String(v)); } catch (e) {}
       syncMuteState();
     });
   }
