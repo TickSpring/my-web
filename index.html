@@ -5513,7 +5513,7 @@ function tsOpenInApp(scheme, webUrl) {
      默认暂停不自动播放；填入 TS_BGM_TRACKS 音频直链后即可全站直放。
      ============================================================ -->
 <div id="bgmPlayer" class="bgm-player" aria-label="站点氛围音乐播放器">
-  <audio id="bgmAudio" preload="metadata"></audio>
+  <audio id="bgmAudio" preload="none"></audio>
   <input id="bgmFileInput" type="file" accept="audio/*" multiple hidden />
 
   <div id="bgmPanel" class="bgm-panel" role="region" aria-label="背景音乐控制面板">
@@ -5616,7 +5616,11 @@ function tsOpenInApp(scheme, webUrl) {
 
    在填入曲目之前，也可以在网页右下角点「选本地音频试听」直接体验效果。
    ============================================================ */
-var TS_BGM_TRACKS = [];
+var TS_BGM_TRACKS = [
+  { title: 'From The Start', artist: 'Laufey', url: './audio/from-the-start.m4a' },
+  { title: 'あかねさす頃', artist: 'ずっと真夜中でいいのに。', url: './audio/akanesasu-koro.m4a' },
+  { title: '合成器纯音乐 #03', artist: '纯音乐', url: './audio/track-03.m4a' }
+];
 
 (function () {
   var root       = document.getElementById('bgmPlayer');
